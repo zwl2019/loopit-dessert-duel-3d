@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>DESSERT DUEL 3D</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; height: 100dvh; overflow: hidden;
+    background: #fff7ee;
+    font-family: "Cochin", "Georgia", "Avenir Next", serif;
+    color: #432818; touch-action: none; overscroll-behavior: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  /* French Patisserie Gilded Menu Ribbon + Pastry Shot-Pip Counter */
+  #patisserieHud {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 6; pointer-events: none;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 0;
+  }
+  .menuCard {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: rgba(255, 252, 247, 0.95); border: 2px solid #d4a373;
+    border-radius: 16px; padding: 7px 12px;
+    box-shadow: 0 6px 20px rgba(90, 50, 25, 0.15); font-family: system-ui, sans-serif;
+  }
+  .duelScores { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 900; }
+  .p1Tag { color: #0077b6; }
+  .p2Tag { color: #d95d39; }
+  .patBtns { display: flex; gap: 6px; pointer-events: auto; }
+  .teaBtn {
+    min-width: 44px; min-height: 44px; padding: 0 11px; border-radius: 12px;
+    background: #fdf0d5; border: 1.5px solid #c9975b; color: #432818;
+    font-size: 12px; font-weight: 900; cursor: pointer;
+  }
+  .teaBtn.on2p { background: #e56b6f; color: #fff; border-color: #e56b6f; }
+
+  #ammoTray {
+    position: fixed; left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 6; pointer-events: none; display: flex; justify-content: space-between; align-items: center;
+    background: rgba(255, 252, 247, 0.92); border: 1.5px solid #d4a373;
+    border-radius: 999px; padding: 7px 14px; font-family: system-ui, sans-serif;
+    box-shadow: 0 4px 14px rgba(80, 40, 15, 0.14);
+  }
+  .pips { font-size: 14px; letter-spacing: 2px; }
+  .shotNote { font-size: 11px; font-weight: 900; color: #8c5a32; }
+
+  /* Visible Slingshot Tension Ring & Power % Tag */
+  #slingGauge {
+    position: fixed; left: 0; top: 0; width: 92px; height: 92px;
+    margin-left: -46px; margin-top: -46px; border-radius: 50%;
+    border: 2.5px dashed #d4a373; background: rgba(255, 248, 236, 0.45);
+    pointer-events: none; z-index: 8; display: none;
+  }
+  #slingKnob {
+    position: absolute; left: 50%; top: 50%; width: 40px; height: 40px;
+    margin-left: -20px; margin-top: -20px; border-radius: 50%;
+    background: linear-gradient(180deg, #fff, #f6bd60); border: 2.5px solid #8c5a32;
+    display: flex; align-items: center; justify-content: center;
+    font-family: system-ui, sans-serif; font-size: 10px; font-weight: 900; color: #432818;
+  }
+
+  /* Compact Non-Blocking Spoon Coach */
+  #spoonCoach {
+    position: fixed; left: 50%; bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%); z-index: 5; pointer-events: none;
+    transition: opacity 0.25s; font-family: system-ui, sans-serif;
+    white-space: normal; width: max-content; max-width: calc(100vw - 24px); text-align: center;
+  }
+  #spoonCoach.hide { opacity: 0; }
+  .spoonBadge {
+    display: inline-block; background: #432818; color: #ffe599;
+    border: 2px solid #f6bd60; padding: 8px 16px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 900; line-height: 1.3; padding: 6px 14px; box-shadow: 0 8px 20px rgba(67,40,24,0.3);
+  }
+
+  #chefCall {
+    position: fixed; left: 0; right: 0; top: 23%; z-index: 7; pointer-events: none;
+    text-align: center; font-family: system-ui, sans-serif; font-size: 22px; font-weight: 900;
+    color: #bc4749; opacity: 0; text-shadow: 0 2px 0 #fff, 0 5px 14px rgba(0,0,0,0.2);
+  }
+  #chefCall.show { animation: cShow 0.95s ease-out forwards; }
+  @keyframes cShow {
+    0% { opacity: 0; transform: scale(0.55); }
+    22% { opacity: 1; transform: scale(1.12); }
+    100% { opacity: 0; transform: translateY(-20px); }
+  }
+
+  #teaModal {
+    position: fixed; inset: 0; z-index: 15; display: none; align-items: center; justify-content: center;
+    padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+    background: rgba(54, 30, 16, 0.68); backdrop-filter: blur(5px); font-family: system-ui, sans-serif;
+  }
+  .teaCard {
+    width: min(92vw, 390px); background: #fffcf7; border: 3px solid #d4a373;
+    border-radius: 26px; padding: 22px 20px 18px; text-align: center;
+    box-shadow: 0 22px 55px rgba(0,0,0,0.42);
+  }
+  .tcKick { font-size: 11px; font-weight: 900; letter-spacing: 0.18em; color: #e56b6f; }
+  .tcTitle { font-size: 26px; font-weight: 900; margin: 6px 0; color: #432818; }
+  .tcDesc { font-size: 12.5px; color: #6f4e37; margin-bottom: 14px; line-height: 1.45; }
+  .tcGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 15px; }
+  .tcBox { background: #faedcd; border-radius: 13px; padding: 9px 4px; }
+  .tcBox b { display: block; font-size: 19px; color: #bc4749; }
+  .tcBox span { font-size: 9.5px; font-weight: 800; color: #6f4e37; }
+  .teaActions { display: flex; gap: 8px; }
+  .shareTeaBtn {
+    flex: 0 0 34%; min-height: 52px; border: 2px solid #d4a373; border-radius: 15px;
+    background: #fdf0d5; color: #432818; font-size: 13px; font-weight: 900; cursor: pointer;
+  }
+  .serveBtn {
+    flex: 1; min-height: 52px; border: none; border-radius: 15px; cursor: pointer;
+    background: linear-gradient(90deg, #e56b6f, #f4a261); color: #fff;
+    font-size: 17px; font-weight: 900;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div id="patisserieHud">
+  <div class="menuCard">
+    <div class="duelScores">
+      <span class="p1Tag" id="p1Txt">YOU: 0</span>
+      <span style="color:#b08968">•</span>
+      <span class="p2Tag" id="p2Txt">CHEF AI: 0</span>
+    </div>
+    <div class="patBtns">
+      <button class="teaBtn" id="modeBtn">1P</button>
+      <button class="teaBtn" id="muteBtn" aria-label="Toggle sound">🔊</button>
+    </div>
+  </div>
+</div>
+
+<div id="slingGauge"><div id="slingKnob">50%</div></div>
+<div id="spoonCoach">
+  <span class="spoonBadge">👆 PULL DOWN SPOON TO LOB · TAP MID-AIR FOR SUGAR SLAM!</span>
+</div>
+
+<div id="chefCall"></div>
+
+<div id="ammoTray">
+  <span class="pips" id="pipsTxt">🍩🍩🍮🍩🍮🍩🍮👑</span>
+  <span class="shotNote" id="shotNote">SHOT 1 / 8</span>
+</div>
+
+<div id="teaModal">
+  <div class="teaCard">
+    <div class="tcKick" id="tcKick">8 SHOTS COMPLETE</div>
+    <div class="tcTitle" id="tcTitle">MASTER PATISSIER!</div>
+    <div class="tcDesc" id="tcDesc"></div>
+    <div class="tcGrid">
+      <div class="tcBox"><b id="resP1">0</b><span id="resL1">YOUR PTS</span></div>
+      <div class="tcBox"><b id="resP2">0</b><span id="resL2">RIVAL PTS</span></div>
+      <div class="tcBox"><b id="resBest">0</b><span>BEST RECORD</span></div>
+    </div>
+    <div class="teaActions">
+      <button class="shareTeaBtn" id="shareBtn">📋 SHARE</button>
+      <button class="serveBtn" id="againBtn">↻ PLAY AGAIN</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+let hasInteracted = false;
+
+const safeLSGet = (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const safeLSSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch {} };
+const safeVibrate = (p) => { if (hasInteracted) try { navigator.vibrate?.(p); } catch {} };
+
+const canvas = document.getElementById('stage');
+const spoonCoach = document.getElementById('spoonCoach');
+const slingGauge = document.getElementById('slingGauge');
+const slingKnob = document.getElementById('slingKnob');
+const p1Txt = document.getElementById('p1Txt'), p2Txt = document.getElementById('p2Txt');
+const pipsTxt = document.getElementById('pipsTxt'), shotNote = document.getElementById('shotNote');
+const chefCall = document.getElementById('chefCall');
+const modeBtn = document.getElementById('modeBtn');
+const muteBtn = document.getElementById('muteBtn');
+const teaModal = document.getElementById('teaModal');
+const shareBtn = document.getElementById('shareBtn');
+const againBtn = document.getElementById('againBtn');
+
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+let bestPts = Number(safeLSGet('dd3d_best') || 0);
+
+/* ---------------- Audio ---------------- */
+let ac = null, master = null, soundOn = true;
+function initAudio() {
+  if (!ac) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    ac = new Ctx(); master = ac.createGain();
+    master.gain.value = soundOn ? 0.78 : 0; master.connect(ac.destination);
+  }
+  if (ac && ac.state !== 'running') ac.resume().catch(() => {});
+}
+function chime(f, d = 0.14, w = 'triangle', v = 0.22, to = null) {
+  if (!ac || ac.state !== 'running' || !soundOn) return;
+  const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = w; o.frequency.setValueAtTime(f, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(Math.max(40, to), t + d);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(v, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02);
+}
+
+muteBtn.addEventListener('click', e => {
+  e.stopPropagation(); initAudio();
+  soundOn = !soundOn; muteBtn.textContent = soundOn ? '🔊' : '🔇';
+  if (master && ac) master.gain.setTargetAtTime(soundOn ? 0.78 : 0, ac.currentTime, 0.02);
+});
+
+/* ---------------- Sunlit Patisserie Renderer & Marble Table ---------------- */
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+pmrem.dispose();
+
+function makeBakeryBackdrop() {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+  const c = cv.getContext('2d');
+  const g = c.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, '#ffe8d6'); g.addColorStop(0.55, '#f4cbb2'); g.addColorStop(1, '#cb997e');
+  c.fillStyle = g; c.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 28; i++) {
+    c.fillStyle = 'rgba(255,250,235,0.4)';
+    c.beginPath(); c.arc((i * 83) % 512, 30 + (i * 47) % 210, 12 + (i % 4) * 8, 0, Math.PI * 2); c.fill();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+scene.background = makeBakeryBackdrop();
+
+const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+scene.add(new THREE.HemisphereLight(0xfffdf8, 0xd4a373, 1.0));
+const sun = new THREE.DirectionalLight(0xfff4e0, 1.48);
+sun.position.set(5, 14, 9);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+scene.add(sun);
+
+function makeCarraraMarbleTex() {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#fbf8f3'; c.fillRect(0, 0, 512, 512);
+  c.strokeStyle = 'rgba(195, 165, 135, 0.28)'; c.lineWidth = 2.5;
+  for (let i = 0; i < 18; i++) {
+    c.beginPath();
+    c.moveTo((i * 45) % 512, 0);
+    c.bezierCurveTo(140, 170 + i * 12, 360, 290 - i * 10, (i * 95 + 120) % 512, 512);
+    c.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const marbleTable = new THREE.Mesh(
+  new THREE.CylinderGeometry(8.8, 9.0, 0.5, 56),
+  new THREE.MeshPhysicalMaterial({ map: makeCarraraMarbleTex(), roughness: 0.18, clearcoat: 0.85 })
+);
+marbleTable.position.y = -0.25; marbleTable.receiveShadow = true;
+scene.add(marbleTable);
+
+// Decorative Patisserie Porcelain Teacup & Macaron Tower on Table Side!
+const teacup = new THREE.Group();
+teacup.position.set(4.6, 0, -2.8);
+const cupMat = new THREE.MeshPhysicalMaterial({ color: 0xfffdf9, roughness: 0.12, clearcoat: 1.0 });
+const saucerM = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.75, 0.1, 24), cupMat);
+const cupBody = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.4, 0.65, 22), cupMat);
+cupBody.position.y = 0.35;
+teacup.add(saucerM, cupBody);
+scene.add(teacup);
+
+/* ---------------- LatheGeometry Porcelain & Gold 3-Tier Stand ---------------- */
+const STAND_Z = -1.35;
+const TIERS = [
+  { y: 0.55, r: 3.05, mult: 1, label: '1X', bg: '#fffdf9', rim: '#d4a373' },
+  { y: 1.72, r: 2.15, mult: 2, label: '2X', bg: '#fff8ec', rim: '#e9b44c' },
+  { y: 2.88, r: 1.34, mult: 3, label: '3X', bg: '#ffe57f', rim: '#ffab00' }
+];
+
+function makePlateTopTex(tCfg) {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+  const c = cv.getContext('2d');
+  c.fillStyle = tCfg.bg; c.fillRect(0, 0, 512, 512);
+  c.strokeStyle = tCfg.rim; c.lineWidth = 18;
+  c.beginPath(); c.arc(256, 256, 236, 0, Math.PI * 2); c.stroke();
+  c.lineWidth = 6;
+  c.beginPath(); c.arc(256, 256, 188, 0, Math.PI * 2); c.stroke();
+  c.fillStyle = 'rgba(180, 120, 40, 0.48)';
+  c.font = '900 104px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(tCfg.label, 256, 256);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+const standGroup = new THREE.Group();
+standGroup.position.set(0, 0, STAND_Z);
+scene.add(standGroup);
+
+const goldMetal = new THREE.MeshPhysicalMaterial({ color: 0xf4c430, metalness: 0.88, roughness: 0.15, clearcoat: 1.0 });
+const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 3.25, 20), goldMetal);
+spindle.position.y = 1.6;
+const handleLoop = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 10, 24), goldMetal);
+handleLoop.position.y = 3.38;
+standGroup.add(spindle, handleLoop);
+
+TIERS.forEach(t => {
+  const pts = [
+    new THREE.Vector2(0, -0.08),
+    new THREE.Vector2(t.r * 0.85, -0.08),
+    new THREE.Vector2(t.r, 0.04),
+    new THREE.Vector2(t.r * 0.96, 0.07),
+    new THREE.Vector2(0, 0.0)
+  ];
+  const dish = new THREE.Mesh(
+    new THREE.LatheGeometry(pts, 44),
+    new THREE.MeshPhysicalMaterial({ map: makePlateTopTex(t), roughness: 0.14, clearcoat: 1.0 })
+  );
+  dish.position.y = t.y - 0.03; dish.receiveShadow = true; dish.castShadow = true;
+  standGroup.add(dish);
+});
+
+const jellyPads = [
+  { x: -2.85, z: 1.35, col: 0xff4d6d },
+  { x: 2.85, z: 1.35, col: 0x38b000 }
+].map(cfg => {
+  const g = new THREE.Group(); g.position.set(cfg.x, 0, cfg.z);
+  const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.82, 0.1, 24), goldMetal);
+  const jelly = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.5, 0.68, 0.52, 16),
+    new THREE.MeshPhysicalMaterial({ color: cfg.col, roughness: 0.08, clearcoat: 1.0, transparent: true, opacity: 0.86 })
+  );
+  jelly.position.y = 0.28;
+  g.add(saucer, jelly); scene.add(g);
+  return { ...cfg, r: 0.78, group: g, boing: 0 };
+});
+
+// Player Sterling Silver Spoon (Foreground) + Rival Chef Copper Spoon (Across Table)!
+const SPOON_Z = 3.9;
+const spoonPivot = new THREE.Group();
+spoonPivot.position.set(0, 0.25, SPOON_Z + 1.15);
+scene.add(spoonPivot);
+
+const silver = new THREE.MeshPhysicalMaterial({ color: 0xf6f9fc, metalness: 0.95, roughness: 0.07, clearcoat: 1.0 });
+const stem = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.07, 1.55, 3, 0.03), silver);
+stem.position.set(0, 0.08, -0.5);
+const scoop = new THREE.Mesh(new THREE.SphereGeometry(0.54, 22, 14), silver);
+scoop.scale.set(0.95, 0.28, 1.24); scoop.position.set(0, 0.1, -1.3);
+spoonPivot.add(stem, scoop);
+
+const rivalSpoonPivot = new THREE.Group();
+rivalSpoonPivot.position.set(0, 0.25, -6.5);
+rivalSpoonPivot.rotation.y = Math.PI;
+const copper = new THREE.MeshPhysicalMaterial({ color: 0xe07a5f, metalness: 0.88, roughness: 0.14, clearcoat: 1.0 });
+const rStem = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.07, 1.55, 3, 0.03), copper);
+rStem.position.set(0, 0.08, -0.5);
+const rScoop = new THREE.Mesh(new THREE.SphereGeometry(0.54, 22, 14), copper);
+rScoop.scale.set(0.95, 0.28, 1.24); rScoop.position.set(0, 0.1, -1.3);
+rivalSpoonPivot.add(rStem, rScoop);
+scene.add(rivalSpoonPivot);
+
+// Aiming Trajectory Arc Beads + Live 3D Landing Bullseye Ring!
+const arcBeads = [];
+for (let i = 0; i < 16; i++) {
+  const b = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), new THREE.MeshBasicMaterial({ color: 0xf4a261 }));
+  b.visible = false; scene.add(b); arcBeads.push(b);
+}
+const landingRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.32, 0.48, 28),
+  new THREE.MeshBasicMaterial({ color: 0x0077b6, side: THREE.DoubleSide })
+);
+landingRing.rotation.x = -Math.PI / 2;
+landingRing.visible = false;
+scene.add(landingRing);
+
+// Sugar-Slam Powder Shockwave Ring + Crumb Particles!
+const slamWave = new THREE.Mesh(
+  new THREE.RingGeometry(0.35, 0.65, 32),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+);
+slamWave.rotation.x = -Math.PI / 2;
+scene.add(slamWave);
+let slamWaveLife = 0;
+
+const crumbs = [];
+const crumbGeo = new THREE.SphereGeometry(0.07, 6, 6);
+for (let i = 0; i < 45; i++) {
+  const m = new THREE.Mesh(crumbGeo, new THREE.MeshBasicMaterial({ color: 0xfff8ec }));
+  m.visible = false; scene.add(m);
+  crumbs.push({ m, life: 0, vx: 0, vy: 0, vz: 0 });
+}
+function splashCrumbs(x, y, z, colHex, n = 10) {
+  let c = 0;
+  for (const p of crumbs) {
+    if (p.life <= 0) {
+      p.life = 0.48 + Math.random() * 0.25;
+      const a = Math.random() * Math.PI * 2, sp = 1.8 + Math.random() * 3.5;
+      p.vx = Math.cos(a) * sp; p.vy = 2.0 + Math.random() * 2.8; p.vz = Math.sin(a) * sp;
+      p.m.position.set(x, y, z); p.m.material.color.setHex(colHex); p.m.visible = true;
+      if (++c >= n) break;
+    }
+  }
+}
+
+/* ---------------- Multi-Part Sculpted Pastries ---------------- */
+const AMMO_PLAN = ['donut', 'donut', 'pudding', 'donut', 'pudding', 'donut', 'pudding', 'crown'];
+const AMMO_ICONS = { donut: '🍩', pudding: '🍮', crown: '👑' };
+
+function buildPastry(owner, kind) {
+  const g = new THREE.Group();
+  if (kind === 'pudding') {
+    const flan = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.31, 0.42, 0.36, 20),
+      new THREE.MeshPhysicalMaterial({ color: 0xffca3a, roughness: 0.14, clearcoat: 1.0 })
+    );
+    flan.position.y = 0.18;
+    const glaze = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.34, 0.09, 20),
+      new THREE.MeshPhysicalMaterial({ color: 0x6f1d1b, roughness: 0.08, clearcoat: 1.0 })
+    );
+    glaze.position.y = 0.38;
+    const whip = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.16, 10), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    whip.position.y = 0.48;
+    g.add(flan, glaze, whip);
+  } else if (kind === 'crown') {
+    const tart = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.36, 0.28, 18), goldMetal);
+    tart.position.y = 0.14;
+    const berry = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), new THREE.MeshPhysicalMaterial({ color: 0xd90429, clearcoat: 1.0 }));
+    berry.position.y = 0.34;
+    g.add(tart, berry);
+  } else {
+    const dough = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.15, 14, 24), new THREE.MeshStandardMaterial({ color: 0xe09f5a, roughness: 0.55 }));
+    dough.rotation.x = Math.PI / 2; dough.position.y = 0.16;
+    const icingCol = owner === 0 ? 0xff70a6 : 0xff9770;
+    const icing = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.155, 14, 24), new THREE.MeshPhysicalMaterial({ color: icingCol, roughness: 0.12, clearcoat: 1.0 }));
+    icing.rotation.x = Math.PI / 2; icing.position.y = 0.2;
+    g.add(dough, icing);
+  }
+  const teamBase = new THREE.Mesh(
+    new THREE.RingGeometry(0.42, 0.5, 24),
+    new THREE.MeshBasicMaterial({ color: owner === 0 ? 0x0077b6 : 0xd95d39, side: THREE.DoubleSide })
+  );
+  teamBase.rotation.x = -Math.PI / 2; teamBase.position.y = 0.02;
+  g.add(teamBase);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  scene.add(g);
+  return g;
+}
+
+/* ---------------- Instant-Live 8-Shot Duel + Mid-Air Sugar Slam! ---------------- */
+const GRAV = 18.0;
+let state = 'playing', twoPlayer = false;
+let shotsTaken = [0, 0];
+let activeTurn = 0;
+let treats = [], spoonMesh = null, rivalLoadMesh = null, trickBonus = [0, 0], settleWait = 0, aiDelay = 0;
+let hitStop = 0, camShake = 0;
+
+function callout(msg) {
+  chefCall.textContent = msg;
+  chefCall.classList.remove('show');
+  void chefCall.offsetWidth;
+  chefCall.classList.add('show');
+}
+
+function loadSpoonForTurn() {
+  if (spoonMesh) { scene.remove(spoonMesh); spoonMesh = null; }
+  if (rivalLoadMesh) { scene.remove(rivalLoadMesh); rivalLoadMesh = null; }
+  if (shotsTaken[activeTurn] >= 8) return;
+  const kind = AMMO_PLAN[shotsTaken[activeTurn]];
+  if (!twoPlayer && activeTurn === 1) {
+    rivalLoadMesh = buildPastry(1, kind);
+    rivalLoadMesh.position.set(0, 0.42, -5.2);
+    return;
+  }
+  spoonMesh = buildPastry(activeTurn, kind);
+  spoonMesh.position.set(0, 0.42, SPOON_Z - 0.15);
+}
+
+modeBtn.addEventListener('click', e => {
+  e.stopPropagation(); initAudio();
+  twoPlayer = !twoPlayer;
+  modeBtn.textContent = twoPlayer ? '2P' : '1P';
+  modeBtn.classList.toggle('on2p', twoPlayer);
+  rivalSpoonPivot.visible = !twoPlayer;
+  resetTeaMatch();
+  callout(twoPlayer ? '2P PASS & PLAY!' : '1P VS CHEF AI!');
+});
+
+function resetTeaMatch() {
+  treats.forEach(t => scene.remove(t.mesh));
+  treats = [];
+  shotsTaken = [0, 0]; trickBonus = [0, 0]; activeTurn = 0; settleWait = 0;
+  teaModal.style.display = 'none';
+  rivalSpoonPivot.visible = !twoPlayer;
+  loadSpoonForTurn();
+  syncTeaHUD();
+  state = 'playing';
+}
+
+function getVel(dx, dy) {
+  const pullY = Math.abs(dy);
+  const pwr = Math.max(0.28, Math.min(1.0, pullY / 135));
+  const vx = Math.max(-4.8, Math.min(4.8, (dy >= 0 ? -dx : dx) * 0.036));
+  const vz = -(4.8 + pwr * 4.9);
+  const vy = 6.2 + pwr * 4.6;
+  return { vx, vy, vz, pwr };
+}
+
+function predictLanding(vx, vy, vz) {
+  for (let s = 1; s <= 40; s++) {
+    const t = s * 0.035;
+    const px = vx * t;
+    const py = 0.48 + vy * t - 0.5 * GRAV * t * t;
+    const pz = (SPOON_Z - 0.15) + vz * t;
+    if (vy - GRAV * t < 0) {
+      const ds = Math.hypot(px, pz - STAND_Z);
+      for (let tier = 2; tier >= 0; tier--) {
+        if (Math.abs(py - TIERS[tier].y) < 0.24 && ds <= TIERS[tier].r) {
+          return { x: px, y: TIERS[tier].y + 0.03, z: pz, hitStand: true };
+        }
+      }
+      if (py <= 0.05) return { x: px, y: 0.05, z: pz, hitStand: false };
+    }
+  }
+  return { x: 0, y: 0.05, z: STAND_Z, hitStand: false };
+}
+
+let drag = null;
+canvas.addEventListener('pointerdown', e => {
+  if (state === 'ended') return;
+  hasInteracted = true;
+  initAudio();
+  spoonCoach.classList.add('hide');
+
+  // Signature S-Grade Mechanic: Mid-Air SUGAR SLAM Drop!
+  const airborneMine = treats.find(t => t.tier < 0 && !t.slammed && (t.owner === 0 || twoPlayer));
+  if (airborneMine) {
+    airborneMine.slammed = true;
+    airborneMine.vx *= 0.22;
+    airborneMine.vz *= 0.22;
+    airborneMine.vy = -15.5;
+    chime(720, 0.12, 'sawtooth', 0.24, 240);
+    safeVibrate(14);
+    callout('💥 SUGAR SLAM DROP!');
+    return;
+  }
+
+  if ((!twoPlayer && activeTurn === 1) || shotsTaken[activeTurn] >= 8) return;
+  drag = { sx: e.clientX, sy: e.clientY, dx: 0, dy: 48 };
+  slingGauge.style.display = 'block';
+  slingGauge.style.left = `${e.clientX}px`;
+  slingGauge.style.top = `${e.clientY}px`;
+  slingKnob.style.transform = 'translate(0px, 14px)';
+  slingKnob.textContent = '35%';
+});
+
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  drag.dx = e.clientX - drag.sx; drag.dy = e.clientY - drag.sy;
+  const dist = Math.hypot(drag.dx, drag.dy), cl = dist > 34 ? 34 / dist : 1;
+  const { vx, vy, vz, pwr } = getVel(drag.dx, drag.dy);
+  slingKnob.style.transform = `translate(${(drag.dx * cl).toFixed(1)}px, ${(drag.dy * cl).toFixed(1)}px)`;
+  slingKnob.textContent = `${Math.round(pwr * 100)}%`;
+
+  spoonPivot.rotation.x = -pwr * 0.38;
+  spoonPivot.rotation.y = -vx * 0.06;
+  for (let i = 0; i < arcBeads.length; i++) {
+    const t = (i + 1) * 0.062;
+    arcBeads[i].position.set(vx * t, 0.48 + vy * t - 0.5 * GRAV * t * t, (SPOON_Z - 0.15) + vz * t);
+    arcBeads[i].visible = arcBeads[i].position.y > 0.05;
+  }
+  const land = predictLanding(vx, vy, vz);
+  landingRing.visible = true;
+  landingRing.position.set(land.x, land.y, land.z);
+  landingRing.material.color.setHex(land.hitStand ? 0x2ec4b6 : 0xe63946);
+});
+
+function releaseLob() {
+  if (!drag) return;
+  const { vx, vy, vz } = getVel(drag.dx, drag.dy);
+  drag = null;
+  slingGauge.style.display = 'none';
+  landingRing.visible = false;
+  spoonPivot.rotation.set(0.2, 0, 0);
+  setTimeout(() => spoonPivot.rotation.set(0, 0, 0), 140);
+  arcBeads.forEach(b => { b.visible = false; });
+
+  if (state !== 'playing') return;
+  const owner = activeTurn;
+  const kind = AMMO_PLAN[shotsTaken[owner]];
+  shotsTaken[owner]++;
+  if (spoonMesh) { scene.remove(spoonMesh); spoonMesh = null; }
+  spawnFlyingPastry(owner, kind, vx, vy, vz, 0, SPOON_Z - 0.15);
+  advanceTurn();
+}
+window.addEventListener('pointerup', releaseLob);
+window.addEventListener('pointercancel', releaseLob);
+
+function spawnFlyingPastry(owner, kind, vx, vy, vz, sx, sz) {
+  chime(270, 0.15, 'sine', 0.25, 680);
+  const mesh = buildPastry(owner, kind);
+  mesh.position.set(sx, 0.48, sz);
+  treats.push({
+    owner, kind, mesh, x: sx, y: 0.48, z: sz, vx, vy, vz,
+    mass: kind === 'crown' ? 1.95 : (kind === 'pudding' ? 1.55 : 1.0),
+    r: 0.44, tier: -1, slammed: false
+  });
+}
+
+function advanceTurn() {
+  if (shotsTaken[0] >= 8 && shotsTaken[1] >= 8) {
+    settleWait = 2.1;
+    syncTeaHUD();
+    return;
+  }
+  activeTurn = 1 - activeTurn;
+  if (!twoPlayer && activeTurn === 1) {
+    aiDelay = 1.1;
+    setTimeout(loadSpoonForTurn, 220);
+  } else {
+    setTimeout(loadSpoonForTurn, 360);
+  }
+  syncTeaHUD();
+}
+
+function stepPatisserie(dt) {
+  const totalShots = shotsTaken[0] + shotsTaken[1];
+  const spinSpd = (totalShots >= 8 ? 1.04 : 0.72) * (totalShots >= 12 ? -1 : 1);
+  standGroup.rotation.y += spinSpd * dt;
+
+  // Visible Rival Chef Copper Spoon Pull-Back & Launch!
+  if (!twoPlayer && activeTurn === 1 && shotsTaken[1] < 8) {
+    aiDelay -= dt;
+    rivalSpoonPivot.rotation.x = -Math.max(0, 1 - aiDelay / 1.1) * 0.34;
+    if (aiDelay <= 0) {
+      rivalSpoonPivot.rotation.x = 0.2;
+      setTimeout(() => { rivalSpoonPivot.rotation.x = 0; }, 140);
+      if (rivalLoadMesh) { scene.remove(rivalLoadMesh); rivalLoadMesh = null; }
+      const kind = AMMO_PLAN[shotsTaken[1]];
+      shotsTaken[1]++;
+      const tTier = Math.random() < 0.6 ? 2 : 1;
+      const tFlight = 0.85, sz = -5.2;
+      const aimX = (Math.random() - 0.5) * TIERS[tTier].r;
+      const vz = ((STAND_Z + (Math.random() - 0.5) * 0.6) - sz) / tFlight;
+      const vy = (TIERS[tTier].y - 0.48 + 0.5 * GRAV * tFlight * tFlight) / tFlight;
+      spawnFlyingPastry(1, kind, aimX / tFlight, vy, vz, 0, sz);
+      advanceTurn();
+    }
+  }
+
+  for (let i = treats.length - 1; i >= 0; i--) {
+    const tr = treats[i], py = tr.y;
+    if (tr.tier >= 0) {
+      const rx = tr.x, rz = tr.z - STAND_Z;
+      const ca = Math.cos(spinSpd * dt), sa = Math.sin(spinSpd * dt);
+      tr.x = rx * ca - rz * sa; tr.z = STAND_Z + (rx * sa + rz * ca);
+      tr.x += tr.vx * dt; tr.z += tr.vz * dt;
+      const dmp = Math.pow(0.04, dt); tr.vx *= dmp; tr.vz *= dmp;
+      if (Math.hypot(tr.x, tr.z - STAND_Z) > TIERS[tr.tier].r + 0.12) { tr.tier = -1; tr.vy = -0.5; }
+    } else {
+      tr.vy -= GRAV * dt;
+      tr.x += tr.vx * dt; tr.y += tr.vy * dt; tr.z += tr.vz * dt;
+
+      for (const jp of jellyPads) {
+        if (tr.y < 0.9 && tr.vy < 0 && Math.hypot(tr.x - jp.x, tr.z - jp.z) < jp.r + 0.25) {
+          tr.y = 0.88; tr.vy = 8.8;
+          tr.vx = -tr.x * 1.15; tr.vz = (STAND_Z - tr.z) * 1.15;
+          jp.boing = 1; trickBonus[tr.owner] += 40;
+          chime(220, 0.22, 'sine', 0.3, 760);
+          splashCrumbs(jp.x, 0.8, jp.z, jp.col, 10);
+          callout('🍮 JELLY BANK SHOT +40!');
+        }
+      }
+
+      if (tr.vy < 0) {
+        const ds = Math.hypot(tr.x, tr.z - STAND_Z);
+        for (let t = 2; t >= 0; t--) {
+          if (py >= TIERS[t].y - 0.15 && tr.y <= TIERS[t].y + 0.12 && ds <= TIERS[t].r - 0.06) {
+            if (t < 2 && ds < 0.44) {
+              const a = Math.atan2(tr.z - STAND_Z, tr.x);
+              tr.x = Math.cos(a) * 0.48; tr.z = STAND_Z + Math.sin(a) * 0.48;
+            }
+            tr.y = TIERS[t].y; tr.vy = 0; tr.vx *= 0.5; tr.vz *= 0.5; tr.tier = t;
+            splashCrumbs(tr.x, tr.y + 0.1, tr.z, 0xfff3b0, tr.slammed ? 16 : 8);
+
+            // Sugar Slam Shockwave bumps nearby treats outward!
+            if (tr.slammed) {
+              slamWave.position.set(tr.x, tr.y + 0.05, tr.z);
+              slamWaveLife = 0.34;
+              hitStop = 0.045; camShake = 0.25;
+              trickBonus[tr.owner] += 25;
+              for (const o of treats) {
+                if (o !== tr && o.tier === t) {
+                  const dx = o.x - tr.x, dz = o.z - tr.z, d = Math.hypot(dx, dz) || 1;
+                  if (d < 1.85) { o.vx += (dx / d) * 6.8; o.vz += (dz / d) * 6.8; }
+                }
+              }
+            }
+            chime(t === 2 ? 784 : 523, 0.15, 'triangle', 0.26);
+            if (tr.owner === 0 && t === 2) {
+              callout(tr.kind === 'crown' ? '👑 2X CROWN ON 3X GOLD!!' : (tr.slammed ? '💥 3X SUGAR SLAM +25!' : '✨ 3X TOP PLATE!'));
+            }
+            break;
+          }
+        }
+      }
+      if (tr.y <= 0.02) {
+        splashCrumbs(tr.x, 0.1, tr.z, 0xe09f5a, 8);
+        scene.remove(tr.mesh); treats.splice(i, 1); continue;
+      }
+    }
+    tr.mesh.position.set(tr.x, tr.y, tr.z);
+  }
+
+  for (let i = 0; i < treats.length; i++) {
+    for (let j = i + 1; j < treats.length; j++) {
+      const a = treats[i], b = treats[j];
+      if (Math.abs(a.y - b.y) > 0.36) continue;
+      const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+      if (d < a.r + b.r && d > 0.001) {
+        const nx = dx / d, nz = dz / d, ov = (a.r + b.r - d) * 0.5;
+        a.x -= nx * ov; a.z -= nz * ov; b.x += nx * ov; b.z += nz * ov;
+        a.vx -= (nx * 5.0) / a.mass; a.vz -= (nz * 5.0) / a.mass;
+        b.vx += (nx * 5.0) / b.mass; b.vz += (nz * 5.0) / b.mass;
+        hitStop = 0.028;
+        splashCrumbs((a.x + b.x) * 0.5, a.y + 0.15, (a.z + b.z) * 0.5, 0xffd6e0, 6);
+        chime(360, 0.07, 'triangle', 0.16);
+      }
+    }
+  }
+
+  jellyPads.forEach(jp => {
+    if (jp.boing > 0) { jp.boing = Math.max(0, jp.boing - dt * 4); jp.group.scale.set(1 + jp.boing * 0.25, 1 - jp.boing * 0.25, 1 + jp.boing * 0.25); }
+  });
+
+  syncTeaHUD();
+
+  if (settleWait > 0) {
+    settleWait -= dt;
+    if (settleWait <= 0) finishTeaDuel();
+  }
+}
+
+function calcStandScores() {
+  const s = [trickBonus[0], trickBonus[1]];
+  for (const t of treats) {
+    if (t.tier >= 0) {
+      const base = t.kind === 'crown' ? 70 : 35;
+      s[t.owner] += base * TIERS[t.tier].mult;
+    }
+  }
+  return s;
+}
+
+function syncTeaHUD() {
+  const [s1, s2] = calcStandScores();
+  p1Txt.textContent = `${twoPlayer ? 'P1' : 'YOU'}: ${s1}`;
+  p2Txt.textContent = `${twoPlayer ? 'P2' : 'CHEF AI'}: ${s2}`;
+
+  const remIcons = AMMO_PLAN.slice(shotsTaken[0]).map(k => AMMO_ICONS[k]).join('');
+  pipsTxt.textContent = remIcons || '✨ ALL SERVED';
+  shotNote.textContent = shotsTaken[0] >= 8 && shotsTaken[1] >= 8
+    ? 'SETTLING...'
+    : (activeTurn === 0 ? `${twoPlayer ? 'P1' : 'YOUR'} SHOT ${shotsTaken[0] + 1}/8` : `${twoPlayer ? 'P2' : 'CHEF AI'} AIMING...`);
+}
+
+function finishTeaDuel() {
+  state = 'ended';
+  const [s1, s2] = calcStandScores();
+  if (s1 > bestPts) {
+    bestPts = s1;
+    safeLSSet('dd3d_best', String(bestPts));
+  }
+  const win = s1 >= s2;
+  document.getElementById('tcTitle').textContent = twoPlayer
+    ? (s1 === s2 ? 'ROYAL TEA TIE!' : (win ? 'PLAYER 1 WINS! 🍩' : 'PLAYER 2 WINS! 🍮'))
+    : (win ? 'MASTER PATISSIER! 👑' : 'CHEF AI TOOK HIGH TEA!');
+  document.getElementById('tcDesc').textContent = win
+    ? `Held the spinning gold tiers by +${s1 - s2} pts! Tap mid-air for Sugar Slam knockbacks!`
+    : `Only ${s2 - s1} pts shy! Tap mid-air right above the 3X plate to Sugar-Slam rival treats off!`;
+  document.getElementById('resP1').textContent = s1;
+  document.getElementById('resP2').textContent = s2;
+  document.getElementById('resBest').textContent = bestPts;
+  teaModal.style.display = 'flex';
+}
+
+shareBtn.addEventListener('click', e => {
+  e.stopPropagation(); initAudio();
+  const [s1, s2] = calcStandScores();
+  const txt = `👑 DESSERT DUEL 3D: Scored ${s1} vs ${s2} on the 3-Tier Gold Stand (Best: ${bestPts})!`;
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).catch(() => {});
+  shareBtn.textContent = '✅ COPIED!';
+  chime(523, 0.14, 'triangle', 0.24, 1046);
+  setTimeout(() => { shareBtn.textContent = '📋 SHARE'; }, 1600);
+});
+
+againBtn.addEventListener('click', e => { e.stopPropagation(); initAudio(); resetTeaMatch(); callout('8 SHOTS · CLAIM THE 3X GOLD!'); });
+
+let baseCamY = 4.85, baseCamZ = 9.75;
+function onResize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  const pf = Math.max(1, 0.65 / camera.aspect);
+  baseCamY = 4.85 * pf; baseCamZ = 9.75 * pf;
+  camera.position.set(0, baseCamY, baseCamZ);
+  camera.lookAt(0, 0.95, 0.65);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', onResize);
+onResize();
+
+let paused = false;
+document.addEventListener('visibilitychange', () => { paused = document.hidden; });
+
+let prev = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (paused) { prev = now; return; }
+  const dt = Math.min(0.05, (now - prev) / 1000);
+  prev = now;
+
+  if (hitStop > 0) {
+    hitStop -= dt;
+    renderer.render(scene, camera);
+    return;
+  }
+
+  if (state === 'playing') stepPatisserie(dt);
+
+  if (slamWaveLife > 0) {
+    slamWaveLife = Math.max(0, slamWaveLife - dt);
+    const p = 1 - slamWaveLife / 0.34;
+    slamWave.scale.setScalar(1 + p * 3.2);
+    slamWave.material.opacity = slamWaveLife / 0.34;
+  }
+
+  if (camShake > 0.01) {
+    camera.position.set((Math.random() - 0.5) * camShake, baseCamY + (Math.random() - 0.5) * camShake * 0.5, baseCamZ);
+    camera.lookAt(0, 0.95, 0.65);
+    camShake *= Math.pow(0.015, dt);
+  }
+
+  crumbs.forEach(c => {
+    if (c.life > 0) {
+      c.life -= dt; c.vy -= 11 * dt;
+      c.m.position.x += c.vx * dt; c.m.position.y += c.vy * dt; c.m.position.z += c.vz * dt;
+      if (c.life <= 0) c.m.visible = false;
+    }
+  });
+
+  renderer.render(scene, camera);
+}
+
+resetTeaMatch();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
