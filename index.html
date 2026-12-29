@@ -308,14 +308,9 @@ const TIERS = [
 function makePlateTopTex(tCfg) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
   const c = cv.getContext('2d');
-  c.fillStyle = tCfg.bg; c.fillRect(0, 0, 512, 512);
-  c.strokeStyle = tCfg.rim; c.lineWidth = 18;
-  c.beginPath(); c.arc(256, 256, 236, 0, Math.PI * 2); c.stroke();
-  c.lineWidth = 6;
-  c.beginPath(); c.arc(256, 256, 188, 0, Math.PI * 2); c.stroke();
-  c.fillStyle = 'rgba(180, 120, 40, 0.48)';
-  c.font = '900 104px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText(tCfg.label, 256, 256);
+  const g = c.createRadialGradient(256, 256, 30, 256, 256, 256);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.75, tCfg.bg); g.addColorStop(1, tCfg.rim);
+  c.fillStyle = g; c.fillRect(0, 0, 512, 512);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
@@ -346,7 +341,20 @@ TIERS.forEach(t => {
     new THREE.MeshPhysicalMaterial({ map: makePlateTopTex(t), roughness: 0.14, clearcoat: 1.0 })
   );
   dish.position.y = t.y - 0.03; dish.receiveShadow = true; dish.castShadow = true;
-  standGroup.add(dish);
+  // True 3D sculpted metallic gold rim (eliminates texture aliasing completely!)
+  const outerGoldRim = new THREE.Mesh(new THREE.TorusGeometry(t.r * 0.99, 0.045, 10, 56), goldMetal);
+  outerGoldRim.rotation.x = Math.PI / 2; outerGoldRim.position.y = t.y + 0.025;
+  const innerGoldRim = new THREE.Mesh(new THREE.TorusGeometry(t.r * 0.72, 0.024, 8, 48), goldMetal);
+  innerGoldRim.rotation.x = Math.PI / 2; innerGoldRim.position.y = t.y + 0.006;
+  // Crisp floating tier badge sprite
+  const bcv = document.createElement('canvas'); bcv.width = 128; bcv.height = 64;
+  const bc = bcv.getContext('2d'); bc.font = '900 42px Georgia, serif';
+  bc.textAlign = 'center'; bc.textBaseline = 'middle';
+  bc.fillStyle = '#6c4218'; bc.fillText(t.label, 64, 34);
+  const bTex = new THREE.CanvasTexture(bcv); bTex.colorSpace = THREE.SRGBColorSpace;
+  const bMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.48), new THREE.MeshBasicMaterial({ map: bTex, transparent: true }));
+  bMesh.rotation.x = -Math.PI / 2; bMesh.position.set(0, t.y + 0.015, t.r * 0.56);
+  standGroup.add(dish, outerGoldRim, innerGoldRim, bMesh);
 });
 
 const jellyPads = [
@@ -432,7 +440,7 @@ function splashCrumbs(x, y, z, colHex, n = 10) {
 }
 
 /* ---------------- Multi-Part Sculpted Pastries ---------------- */
-const AMMO_PLAN = ['donut', 'donut', 'pudding', 'donut', 'pudding', 'donut', 'pudding', 'crown'];
+const AMMO_PLAN = ['donut', 'pudding', 'donut', 'pudding', 'donut', 'crown'];
 const AMMO_ICONS = { donut: '🍩', pudding: '🍮', crown: '👑' };
 
 function buildPastry(owner, kind) {
@@ -494,8 +502,9 @@ function callout(msg) {
 function loadSpoonForTurn() {
   if (spoonMesh) { scene.remove(spoonMesh); spoonMesh = null; }
   if (rivalLoadMesh) { scene.remove(rivalLoadMesh); rivalLoadMesh = null; }
-  if (shotsTaken[activeTurn] >= 8) return;
+  if (shotsTaken[activeTurn] >= 6) return;
   const kind = AMMO_PLAN[shotsTaken[activeTurn]];
+  if (shotsTaken[activeTurn] === 5 && activeTurn === 0) callout('👑 FINAL GOLDEN CROISSANT (2X)!');
   if (!twoPlayer && activeTurn === 1) {
     rivalLoadMesh = buildPastry(1, kind);
     rivalLoadMesh.position.set(0, 0.42, -5.2);
@@ -574,7 +583,7 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
 
-  if ((!twoPlayer && activeTurn === 1) || shotsTaken[activeTurn] >= 8) return;
+  if ((!twoPlayer && activeTurn === 1) || shotsTaken[activeTurn] >= 6) return;
   drag = { sx: e.clientX, sy: e.clientY, dx: 0, dy: 48 };
   slingGauge.style.display = 'block';
   slingGauge.style.left = `${e.clientX}px`;
@@ -637,7 +646,7 @@ function spawnFlyingPastry(owner, kind, vx, vy, vz, sx, sz) {
 }
 
 function advanceTurn() {
-  if (shotsTaken[0] >= 8 && shotsTaken[1] >= 8) {
+  if (shotsTaken[0] >= 6 && shotsTaken[1] >= 6) {
     settleWait = 2.1;
     syncTeaHUD();
     return;
@@ -654,11 +663,11 @@ function advanceTurn() {
 
 function stepPatisserie(dt) {
   const totalShots = shotsTaken[0] + shotsTaken[1];
-  const spinSpd = (totalShots >= 8 ? 1.04 : 0.72) * (totalShots >= 12 ? -1 : 1);
+  const spinSpd = (totalShots >= 6 ? 1.04 : 0.72) * (totalShots >= 12 ? -1 : 1);
   standGroup.rotation.y += spinSpd * dt;
 
   // Visible Rival Chef Copper Spoon Pull-Back & Launch!
-  if (!twoPlayer && activeTurn === 1 && shotsTaken[1] < 8) {
+  if (!twoPlayer && activeTurn === 1 && shotsTaken[1] < 6) {
     aiDelay -= dt;
     rivalSpoonPivot.rotation.x = -Math.max(0, 1 - aiDelay / 1.1) * 0.34;
     if (aiDelay <= 0) {
@@ -788,9 +797,9 @@ function syncTeaHUD() {
 
   const remIcons = AMMO_PLAN.slice(shotsTaken[0]).map(k => AMMO_ICONS[k]).join('');
   pipsTxt.textContent = remIcons || '✨ ALL SERVED';
-  shotNote.textContent = shotsTaken[0] >= 8 && shotsTaken[1] >= 8
+  shotNote.textContent = shotsTaken[0] >= 6 && shotsTaken[1] >= 6
     ? 'SETTLING...'
-    : (activeTurn === 0 ? `${twoPlayer ? 'P1' : 'YOUR'} SHOT ${shotsTaken[0] + 1}/8` : `${twoPlayer ? 'P2' : 'CHEF AI'} AIMING...`);
+    : (activeTurn === 0 ? `${twoPlayer ? 'P1' : 'YOUR'} SHOT ${shotsTaken[0] + 1}/6` : `${twoPlayer ? 'P2' : 'CHEF AI'} AIMING...`);
 }
 
 function finishTeaDuel() {
